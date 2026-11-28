@@ -260,7 +260,7 @@ initial begin
     WEN_pmem = 1;
     #0.5 clk = 1'b1;
 
-    for (t=0; t<len_onij+ofifo_delay+1; t=t+1) begin
+    for (t=0; t<len_onij+ofifo_delay+2; t=t+1) begin
 
       #0.5 clk = 1'b0;
 
