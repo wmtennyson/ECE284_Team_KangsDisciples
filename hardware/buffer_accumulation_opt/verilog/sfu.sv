@@ -1,11 +1,11 @@
-// SFU performing pipelined online accumulation + ReLU
+// SFU performing buffer accumulation + ReLU
 //
-// Receives partial sums from OFIFO.
-// Registers incoming partial sums and accumulation control.
-// Maintains a running sum for each output pixel and column.
-// Initialize each pixel during the first kij.
-// Accumulate subsequent kij values into the same registers.
-// Optionally apply ReLU and pack result.
+// Receives partial sums from OFIFO
+// Registers incoming partial sums and accumulation control
+// Maintains a running sum for each output pixel and column
+// Initialize each pixel during the first kij
+// Accumulate subsequent kij values into the same registers
+// Optionally apply ReLU and pack result
 
 module sfu #(
   parameter col = 8,
@@ -30,42 +30,33 @@ module sfu #(
   logic acc_q = 1'b0;
   logic first_kij_q;
 
-  // Stage 1: Register incoming partial sums and control signals
+  
   always @(posedge clk) begin
-    in_q <= in;
-    pixel_addr_q <= pixel_addr;
-    acc_q <= acc;
-    first_kij_q <= first_kij;
-  end
 
-  // Stage 2: Accumulate registered partial sums
-  always @(posedge clk) begin
-    if (acc_q) begin
-      for (int i = 0; i < col; i++) begin
+      // Register OFIFO partial sums and corresponding control signals
+      in_q <= in;
+      pixel_addr_q <= pixel_addr;
+      acc_q <= acc;
+      first_kij_q <= first_kij;
 
-        // Initialize running sum during first kernel position
-        if (first_kij_q)
-          acc_reg[pixel_addr_q][i] <=
-            $signed(in_q[i*psum_bw +: psum_bw]);
+      // Accumulate partial sums registered during the previous cycle
+      if (acc_q) begin
+          for (int i = 0; i < col; i++) begin
 
-        // Accumulate subsequent kernel positions
-        else
-          acc_reg[pixel_addr_q][i] <=
-            acc_reg[pixel_addr_q][i] +
-            $signed(in_q[i*psum_bw +: psum_bw]);
-
+              // Initialize running sum during first kij
+              if (first_kij_q) acc_reg[pixel_addr_q][i] <= $signed(in_q[i*psum_bw +: psum_bw]);
+              
+              // Add partial sum to existing running sum
+              else acc_reg[pixel_addr_q][i] <= acc_reg[pixel_addr_q][i] + $signed(in_q[i*psum_bw +: psum_bw]);
+          end
       end
-    end
   end
 
   // Optionally apply ReLU to selected pixel and pack result
   always @(*) begin
     for (int i = 0; i < col; i++) begin
-      if (relu_en && acc_reg[pixel_addr][i] < 0)
-        out[i*psum_bw +: psum_bw] = '0;
-      else
-        out[i*psum_bw +: psum_bw] =
-          acc_reg[pixel_addr][i];
+      if (relu_en && acc_reg[pixel_addr][i] < 0) out[i*psum_bw +: psum_bw] = '0;
+      else out[i*psum_bw +: psum_bw] = acc_reg[pixel_addr][i];
     end
   end
 

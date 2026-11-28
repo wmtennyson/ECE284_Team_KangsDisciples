@@ -113,7 +113,7 @@ module core #(
         .ofifo_rd       (ofifo_rd),
         .acc            (acc),
 
-        // Online accumulation control
+        // Buffer accumulation control
         .first_kij      (first_kij),
         .relu_en        (relu_en),
         .pixel_addr     (pixel_addr),

@@ -18,7 +18,7 @@ module corelet #(
   input  logic ofifo_rd,   // inst[6]
   input  logic acc,        // inst[33]
 
-  // Online accumulation control
+  // Buffer accumulation control
   input  logic first_kij,
   input  logic relu_en,
   input  logic [$clog2(len_onij)-1:0] pixel_addr,
@@ -71,7 +71,7 @@ module corelet #(
     .o_valid (ofifo_valid)
   );
 
-  // Online partial-sum accumulation and ReLU
+  // Buffer partial-sum accumulation and ReLU
   sfu #(
     .col      (col),
     .psum_bw  (psum_bw),
