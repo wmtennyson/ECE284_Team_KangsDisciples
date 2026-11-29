@@ -379,3 +379,27 @@ async def ws_sfp_accumulate(dut, yi, yj):
   await issue(dut, inst.accumulate() | inst.mem_idle())
   await issue(dut, inst.load_pmem(ws_pmem_relu_base + yi*4 + yj) | inst.xmem_idle(), sfu_wb=1)
   await issue(dut, inst.idle())
+
+class counter:
+  __slots__ = ("count", "clock", "running")
+
+  def __init__(self, clk, n: int = 0):
+    self.count = n
+    self.running = False
+    self.clock = clk
+
+  async def start(self) -> None:
+    self.running = True
+    while self.running:
+      await RisingEdge(self.clock)
+      self.count += 1
+
+  def stop(self) -> int:
+    self.running = False
+    return self.count
+
+  def set(self, n: int) -> None:
+    self.count = n
+
+  def clear(self) -> None:
+    self.count = 0

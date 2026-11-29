@@ -86,11 +86,19 @@ async def test_core(dut):
     unit = "step"
   ).start()
 
+  cycle_counter = counter(dut.clk)
+
   logger.info("Performing reset")
   await reset(dut)
 
+  cocotb.start_soon(cycle_counter.start())
+
   await run_output_stationary(dut)
+  logger.info(f"Output stationary flow took {cycle_counter.count} cycles")
+  cycle_counter.clear()
   await run_weight_stationary(dut)
+  logger.info(f"Weight stationary flow took {cycle_counter.count} cycles")
+  cycle_counter.stop()
 
   # The two passes use disjoint memory regions, so the OS result must have
   # survived the mode switch and the whole WS pass untouched
