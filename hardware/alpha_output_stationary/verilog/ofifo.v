@@ -24,20 +24,21 @@ module ofifo (clk, in, out, rd, wr, o_full, reset, o_ready, o_valid);
   assign o_full  = |full;
   assign o_ready = ~o_full;
   assign o_valid = ~|empty;
-
-  for (i=0; i<col ; i=i+1) begin : col_num
-      fifo_depth64 #(.bw(bw)) fifo_instance (
-	 .rd_clk(clk),
-	 .wr_clk(clk),
-	 .rd(rd_en),
-	 .wr(wr[i]),
-         .o_empty(empty[i]),
-         .o_full(full[i]),
-	 .in(in[bw*(i+1)-1 : bw*i]),
-	 .out(out[bw*(i+1)-1 : bw*i]),
-         .reset(reset));
-  end
-
+	
+  generate
+	  for (i=0; i<col ; i=i+1) begin : col_num
+	      fifo_depth64 #(.bw(bw)) fifo_instance (
+		 .rd_clk(clk),
+		 .wr_clk(clk),
+		 .rd(rd_en),
+		 .wr(wr[i]),
+	         .o_empty(empty[i]),
+	         .o_full(full[i]),
+		 .in(in[bw*(i+1)-1 : bw*i]),
+		 .out(out[bw*(i+1)-1 : bw*i]),
+	         .reset(reset));
+	  end
+  endgenerate
 
   always @ (posedge clk) begin
    if (reset) begin
