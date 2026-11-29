@@ -32,33 +32,34 @@ module mac_array #(
     assign psum_temp[col*psum_bw-1:0] = '0;
 
     // Rows
-    genvar i;
-    for (i = 1; i <= row; i = i + 1) begin : row_num
-
-        mac_row #(
-            .bw      (bw),
-            .psum_bw (psum_bw),
-            .col     (col)
-        ) mac_row_instance (
-            .clk        (clk),
-            .reset      (reset),
-            .mode_os    (mode_os),
-
-            .inst_w     (inst_w_temp_q[2*i-1 : 2*(i-1)]),
-            .in_w       (in_w[bw*i-1 : bw*(i-1)]),
-
-            // Weights
-            .in_n       (weight_temp[bw*col*i-1 : bw*col*(i-1)]),
-            .out_s      (weight_temp[bw*col*(i+1)-1 : bw*col*i]),
-
-            // Partial sums
-            .in_psum_n  (psum_temp[psum_bw*col*i-1 : psum_bw*col*(i-1)]),
-            .out_psum_s (psum_temp[psum_bw*col*(i+1)-1 : psum_bw*col*i]),
-
-            .valid      (valid_temp[col*i-1 : col*(i-1)])
-        );
-    end
-
+    generate
+        genvar i;
+        for (i = 1; i <= row; i = i + 1) begin : row_num
+    
+            mac_row #(
+                .bw      (bw),
+                .psum_bw (psum_bw),
+                .col     (col)
+            ) mac_row_instance (
+                .clk        (clk),
+                .reset      (reset),
+                .mode_os    (mode_os),
+    
+                .inst_w     (inst_w_temp_q[2*i-1 : 2*(i-1)]),
+                .in_w       (in_w[bw*i-1 : bw*(i-1)]),
+    
+                // Weights
+                .in_n       (weight_temp[bw*col*i-1 : bw*col*(i-1)]),
+                .out_s      (weight_temp[bw*col*(i+1)-1 : bw*col*i]),
+    
+                // Partial sums
+                .in_psum_n  (psum_temp[psum_bw*col*i-1 : psum_bw*col*(i-1)]),
+                .out_psum_s (psum_temp[psum_bw*col*(i+1)-1 : psum_bw*col*i]),
+    
+                .valid      (valid_temp[col*i-1 : col*(i-1)])
+            );
+        end
+    endgenerate
     // Instruction shift register (staggered for ACC/CLEAR, row-broadcast for DRAIN)
     always_ff @(posedge clk) begin
         if (reset) begin
