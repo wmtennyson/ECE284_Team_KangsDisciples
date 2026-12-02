@@ -1,19 +1,5 @@
 """
-Hardware-in-the-loop accuracy for the NLP mapping, without the notebook or the `datasets` package.
-
-Same computation as feedback() in NLP_Quant_Training.ipynb: for every exported sentence, run the
-model up to ff2 in PyTorch, replace ff2 + ReLU with the hardware result (sent_XXXX/hw_out.txt from
-hardware/alpha_ctrl/test/run_nlp_batch.py), finish the model, and compare with pure PyTorch.
-
-Needs: final_trained_model/SentimentNet_quant_64{,_nm24}_model.pth, nlp_hw/<variant>/ (with
-hw_out.txt files), and the GLUE SST-2 zip (data/SST-2.zip, from
-https://dl.fbaipublicfiles.com/glue/data/SST-2.zip; data/ is git-ignored). The HuggingFace GLUE
-validation split used in the notebook is this zip's dev.tsv.
-
-Before trusting the result it checks that this setup reproduces the export exactly: token counts
-and labels of all sentences, and the pure-PyTorch predictions stored in meta.npz.
-
-Usage (from software/):  python3 nlp_feedback.py
+Hardware-in-the-loop accuracy for the NLP mapping
 """
 import csv
 import io

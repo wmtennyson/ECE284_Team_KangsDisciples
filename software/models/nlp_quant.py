@@ -10,13 +10,6 @@ onto the 8x8 systolic array:
          -> ReLU                                                              <- hardware SFU
          -> +res, LayerNorm -> masked mean over tokens -> Linear(64 -> 2)
 
-Hardware constraints this follows:
-  * ff2's input comes right after a ReLU, so the 4-bit activations are unsigned (the MAC's `a`).
-  * ff2 has no bias (the array has none) and is followed directly by a ReLU (the SFU always
-    applies ReLU), with no BatchNorm in between, like the 'S8' layer in vgg_quant.py.
-  * Tokens are the "pixels": a [B, T, 64] sequence is fed to ff2 as [B, 64, 1, T]
-    (H = 1, W = T, K = 1), so one sentence of T tokens = one 64x64 K=1 layer of T pixels.
-
 2:4 sparsity: ff2 is a QuantConv2dNM. Its mask is all ones (= plain QuantConv2d) until
 set_nm_mask() is called; after that the mask is applied to the *quantized* weights, so pruned
 weights are exactly 0 (quant_layer normalizes weights by mean/std before quantizing, so masking
@@ -63,15 +56,14 @@ class SentimentNet_quant(nn.Module):
         self.pos = nn.Embedding(max_len, d)
         self.attn = nn.MultiheadAttention(d, n_heads, dropout=dropout, batch_first=True)
         self.ln1 = nn.LayerNorm(d)
-        self.ff1 = nn.Conv2d(d, d, kernel_size=1)                 # float
+        self.ff1 = nn.Conv2d(d, d, kernel_size=1) 
         self.relu1 = nn.ReLU()
-        self.ff2 = QuantConv2dNM(d, d, kernel_size=1)             # hardware layer (bias=False)
-        self.relu2 = nn.ReLU()                                    # hardware SFU ReLU
+        self.ff2 = QuantConv2dNM(d, d, kernel_size=1) # hardware layer (bias=False)
+        self.relu2 = nn.ReLU()                        # hardware SFU ReLU
         self.ln2 = nn.LayerNorm(d)
         self.drop = nn.Dropout(dropout)
         self.classifier = nn.Linear(d, n_classes)
 
-    # The forward pass is split so the hardware result can be spliced in (see post()).
     def pre(self, tokens):
         """tokens [B, T] (0 = pad) -> (h [B, T, d], ff2 input [B, d, 1, T], mask [B, T])."""
         mask = tokens != 0

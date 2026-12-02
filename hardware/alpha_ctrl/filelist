@@ -13,3 +13,4 @@
 ./verilog/mac.v
 ./verilog/sfu.sv
 ./verilog/sram_w2048.v
+./verilog/ctrl.sv

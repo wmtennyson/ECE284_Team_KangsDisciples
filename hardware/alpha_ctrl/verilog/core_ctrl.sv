@@ -5,6 +5,7 @@
 // through, so the testbench preloads the SRAMs (and old-style manual sequences still work)
 // exactly as before. core's reset = external reset OR the controller's per-kij reset.
 //
+// (Task A: superseded, ctrl is now inside corelet.sv; this file is a thin alias of core.)
 // Stage-2 placement only: the controller sits outside corelet here so that no existing file
 // changes, will move into corelet later so quartus can account for it
 module core_ctrl #(
@@ -40,14 +41,22 @@ module core_ctrl #(
   output logic        done
 );
 
-  logic [33:0] ctrl_inst;
-  logic        ctrl_inst_valid;
-  logic        ctrl_rst;
-  logic        ctrl_arr_clr; // C7 array-only clear
-
-  ctrl #(.col(col), .row(row), .OPT(CTRL_OPT)) ctrl_inst_u (
+  // Task A: the controller and the inst / reset mux moved into corelet.sv; this is now a thin
+  // alias of core so core_tiled_tb.v / core_batch_tb.v (USE_CTRL) keep working unchanged.
+  // The hierarchy is kept (core_instance), so dut.core_instance.* paths still resolve.
+  core #(
+    .bw        (bw),
+    .psum_bw   (psum_bw),
+    .col       (col),
+    .row       (row),
+    .num       (num),
+    .SPARSE_NM (SPARSE_NM),
+    .CTRL_OPT  (CTRL_OPT)
+  ) core_instance (
     .clk           (clk),
     .reset         (reset),
+    .inst          (inst),
+    .D_xmem        (D_xmem),
     .start         (start),
     .cfg_k         (cfg_k),
     .cfg_h         (cfg_h),
@@ -60,27 +69,52 @@ module core_ctrl #(
     .cfg_out_base  (cfg_out_base),
     .busy          (busy),
     .done          (done),
-    .inst_valid    (ctrl_inst_valid),
-    .inst          (ctrl_inst),
-    .core_rst      (ctrl_rst),
-    .arr_clr       (ctrl_arr_clr)
+    .ofifo_valid   (ofifo_valid),
+    .sfp_out       (sfp_out)
   );
 
-  core #(
-    .bw        (bw),
-    .psum_bw   (psum_bw),
-    .col       (col),
-    .row       (row),
-    .num       (num),
-    .SPARSE_NM (SPARSE_NM)
-  ) core_instance (
-    .clk         (clk),
-    .reset       (reset | ctrl_rst),
-    .arr_clr     (ctrl_arr_clr),
-    .inst        (ctrl_inst_valid ? ctrl_inst : inst),
-    .D_xmem      (D_xmem),
-    .ofifo_valid (ofifo_valid),
-    .sfp_out     (sfp_out)
-  );
+  // ---- before Task A (controller outside corelet) ----
+  // logic [33:0] ctrl_inst;
+  // logic        ctrl_inst_valid;
+  // logic        ctrl_rst;
+  // logic        ctrl_arr_clr; // C7 array-only clear
+  // 
+  // ctrl #(.col(col), .row(row), .OPT(CTRL_OPT)) ctrl_inst_u (
+  //   .clk           (clk),
+  //   .reset         (reset),
+  //   .start         (start),
+  //   .cfg_k         (cfg_k),
+  //   .cfg_h         (cfg_h),
+  //   .cfg_w         (cfg_w),
+  //   .cfg_n_it      (cfg_n_it),
+  //   .cfg_n_ot      (cfg_n_ot),
+  //   .cfg_x_base    (cfg_x_base),
+  //   .cfg_w_base    (cfg_w_base),
+  //   .cfg_psum_base (cfg_psum_base),
+  //   .cfg_out_base  (cfg_out_base),
+  //   .busy          (busy),
+  //   .done          (done),
+  //   .inst_valid    (ctrl_inst_valid),
+  //   .inst          (ctrl_inst),
+  //   .core_rst      (ctrl_rst),
+  //   .arr_clr       (ctrl_arr_clr)
+  // );
+  // 
+  // core #(
+  //   .bw        (bw),
+  //   .psum_bw   (psum_bw),
+  //   .col       (col),
+  //   .row       (row),
+  //   .num       (num),
+  //   .SPARSE_NM (SPARSE_NM)
+  // ) core_instance (
+  //   .clk         (clk),
+  //   .reset       (reset | ctrl_rst),
+  //   .arr_clr     (ctrl_arr_clr),
+  //   .inst        (ctrl_inst_valid ? ctrl_inst : inst),
+  //   .D_xmem      (D_xmem),
+  //   .ofifo_valid (ofifo_valid),
+  //   .sfp_out     (sfp_out)
+  // );
 
 endmodule

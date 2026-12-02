@@ -17,10 +17,6 @@ the per-sentence results then go to hw_run_opt<M>.csv instead of hw_run.csv.
 schedule depends only on the layer shape (verified: in every full run each token count has exactly
 one cycle count), so total cycles = sum over lengths of cycles(T) x sentences(T) is exact, ~18x
 faster. Outputs of the representative sentences are still checked. Results: hw_len_opt<M>.csv.
-
-Usage (from anywhere):
-  python3 hardware/alpha_ctrl/test/run_nlp_batch.py                       # both default variants
-  python3 hardware/alpha_ctrl/test/run_nlp_batch.py software/nlp_hw/dense_row8 --jobs 12 --check 20
 """
 import argparse
 import os

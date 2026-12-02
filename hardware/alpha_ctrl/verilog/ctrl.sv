@@ -82,8 +82,7 @@ module ctrl #(
   output logic        arr_clr      // C7 only: array-only clear (corelet arr_clr); 0 otherwise
 );
 
-  // ---------------- phase lengths (core_tb.v) ----------------
-  // localparam bit C1 = OPT[0], C2 = OPT[1], C3 = OPT[2], C4 = OPT[3], C5 = OPT[4], C6 = OPT[5];  // C7: + C7
+  // ---------------- phase lengths emulating core_tb.v ----------------
   localparam bit C1 = OPT[0], C2 = OPT[1], C3 = OPT[2], C4 = OPT[3], C5 = OPT[4], C6 = OPT[5],
                  C7 = OPT[6];
   localparam int RST_HI   = C1 ? 1 : 11;   // reset high, then 2 idle cycles (C1: none)
@@ -107,7 +106,7 @@ module ctrl #(
   state_t state;
   logic [7:0] cnt;               // cycle within the phase
 
-  // ---------------- config (latched on start) ----------------
+  // ---------------- config ----------------
   logic [1:0]  k_r;
   logic [6:0]  w_r, wp_r;        // output width, padded input width
   logic [6:0]  npix_r;           // padded pixels (<= 64)
@@ -119,7 +118,7 @@ module ctrl #(
 
   // ---------------- loop counters / address pointers ----------------
   logic [3:0]  kij, it, ot;      // pass indices
-  logic [10:0] wptr;             // cfg_w_base + ((ot*n_it + it)*K*K + kij)*col  (never rewinds)
+  logic [10:0] wptr;             // cfg_w_base + ((ot*n_it + it)*K*K + kij)*col
   logic [10:0] xptr;             // cfg_x_base + it*npix
   logic [10:0] pptr;             // cfg_psum_base + (it*K*K + kij)*npix
   logic [10:0] optr;             // cfg_out_base + ot*H*W
@@ -131,12 +130,12 @@ module ctrl #(
   logic [10:0] plane;            // j*npix (j = SFU read index)
   logic [10:0] pb_r;             // cfg_psum_base
 
-  // Moore outputs (one testbench "cycle value" each)
+  // Moore outputs 
   logic        s_l0_wr, s_l0_rd, s_load, s_exec, s_ofifo_rd, s_acc, s_sfu_wb;
   logic        s_xcen, s_xwen, s_pcen, s_pwen;
   logic [10:0] s_xa, s_pa;
 
-  // S_STREAM window offsets (see the header)
+  // S_STREAM window offsets 
   logic [7:0] npix8, off_e, off_d, off_p;
   always_comb begin
     npix8 = 8'(npix_r);
@@ -147,7 +146,7 @@ module ctrl #(
     off_p = off_e + off_d;
   end
 
-  // C7 windows; `more` = another pass of this output tile follows this one
+  // `more` = another pass of this output tile follows this one
   logic       more;
   logic [7:0] off_w, off_a, end_c7;
   always_comb begin
@@ -157,22 +156,47 @@ module ctrl #(
     end_c7 = off_a + 8'(col + 1) + (C2 ? 8'd0 : 8'(GAP_LOAD));   // load + gap after load
   end
 
-  logic [7:0] len;               // length of the current phase
+  // Fmax fix, npix_r -> offsets -> len -> last -> xptr was crit path ~12 ns, the S_STREAM offsets,
+  // window ends and phase length depend only on the config latched on start, so they are registered
+  // here. 
+  logic [7:0] npix8_r, npix_m1_r;
+  logic [7:0] off_e_r, off_e_end_r, off_p_r, off_p1_r, off_p_end_r;
+  logic [7:0] off_w_r, off_w_end_r, off_a_r, off_a_end_r;
+  logic [7:0] str_last_r, c7_last_r; 
+  logic       c7_longer_r;      
+  always_ff @(posedge clk) begin
+    npix8_r     <= npix8;
+    npix_m1_r   <= npix8 - 8'd1;
+    off_e_r     <= off_e;
+    off_e_end_r <= off_e + npix8;
+    off_p_r     <= off_p;
+    off_p1_r    <= off_p + 8'd1;
+    off_p_end_r <= off_p + npix8;
+    off_w_r     <= off_w;
+    off_w_end_r <= off_w + 8'(col);
+    off_a_r     <= off_a;
+    off_a_end_r <= off_a + 8'(col);
+    str_last_r  <= off_p + npix8 + 8'd1;
+    c7_longer_r <= end_c7 > off_p + npix8 + 8'd2;
+    c7_last_r   <= end_c7 - 8'd1;
+  end
+
+  logic [7:0] len;      // length of the current phase
   always_comb begin
     case (state)
       S_RST:   len = 8'(RST_LEN);
       S_WL0:   len = 8'(col + 2);
       S_LOAD:  len = 8'(col);
       S_GAP:   len = 8'(GAP_LOAD);
-      // S_STREAM: len = off_p + npix8 + 8'd2;      // C7: replaced by the next line
-      S_STREAM: len = (more && end_c7 > off_p + npix8 + 8'd2) ? end_c7 : off_p + npix8 + 8'd2;
+      S_STREAM: len = 8'd1; 
       S_SCLR:  len = C4 ? 8'd1 : 8'd2;
       S_SACC:  len = nacc_r + (C4 ? 8'd1 : 8'd2);
       S_SWB:   len = C4 ? 8'd1 : 8'd2;
       default: len = 8'd1;
     endcase
   end
-  wire last = (cnt == len - 8'd1);
+  wire last = (state == S_STREAM) ? (cnt == ((more && c7_longer_r) ? c7_last_r : str_last_r))
+                                  : (cnt == len - 8'd1);
 
   // ---------------- Moore output decode ----------------
   always_comb begin
@@ -185,7 +209,7 @@ module ctrl #(
     case (state)
       S_RST: core_rst = (cnt < 8'(RST_HI));
 
-      S_WL0: if (cnt <= 8'(col)) begin                // prime + col writes
+      S_WL0: if (cnt <= 8'(col)) begin // prime + col writes
         s_xcen = 0;
         s_xa   = wptr + 11'((cnt < 8'(col-1)) ? cnt : 8'(col-1));  // clamp the last address
         s_l0_wr = (cnt != 0);
@@ -194,28 +218,29 @@ module ctrl #(
       S_LOAD: begin s_l0_rd = 1; s_load = 1; end
 
       S_STREAM: begin
-        if (cnt <= npix8) begin                       // L0 writes: prime + npix writes
+        // Fmax fix: same windows as before, read from the registered constants 
+        if (cnt <= npix8_r) begin                     // L0 writes: prime + npix writes
           s_xcen = 0;
-          s_xa   = xptr + 11'((cnt < npix8 - 8'd1) ? cnt : npix8 - 8'd1);
+          s_xa   = xptr + 11'((cnt < npix_m1_r) ? cnt : npix_m1_r);
           s_l0_wr = (cnt != 0);
         end
-        if (cnt >= off_e && cnt < off_e + npix8) begin  // execute
+        if (cnt >= off_e_r && cnt < off_e_end_r) begin  // execute
           s_exec = 1; s_l0_rd = 1;
         end
-        if (cnt >= off_p && cnt < off_p + npix8)        // drain: prime + npix-1 reads
+        if (cnt >= off_p_r && cnt < off_p_end_r)        // drain: prime + npix-1 reads
           s_ofifo_rd = 1;
-        if (cnt > off_p && cnt <= off_p + npix8) begin  // npix pmem writes, one cycle behind
+        if (cnt > off_p_r && cnt <= off_p_end_r) begin  // npix pmem writes, one cycle behind
           s_pcen = 0; s_pwen = 0;
-          s_pa   = pptr + 11'(cnt - off_p - 8'd1);
+          s_pa   = pptr + 11'(cnt - off_p1_r);
         end
         if (more) begin                                 // C7: next pass's weights
-          if (cnt >= off_w && cnt <= off_w + 8'(col)) begin  // next weights -> L0 (prime + col)
+          if (cnt >= off_w_r && cnt <= off_w_end_r) begin  // next weights -> L0 (prime + col)
             s_xcen = 0;
-            s_xa   = wptr + 11'(col) + 11'((cnt - off_w < 8'(col - 1)) ? cnt - off_w : 8'(col - 1));
-            s_l0_wr = (cnt != off_w);
+            s_xa   = wptr + 11'(col) + 11'((cnt - off_w_r < 8'(col - 1)) ? cnt - off_w_r : 8'(col - 1));
+            s_l0_wr = (cnt != off_w_r);
           end
-          arr_clr = (cnt == off_a);                     // re-arm the PEs only
-          if (cnt > off_a && cnt <= off_a + 8'(col)) begin   // load the next weights
+          arr_clr = (cnt == off_a_r);                   // re-arm the PEs only
+          if (cnt > off_a_r && cnt <= off_a_end_r) begin   // load the next weights
             s_l0_rd = 1; s_load = 1;
           end
         end
@@ -287,13 +312,11 @@ module ctrl #(
           pptr <= pptr + 11'(npix_r);
           if (kij != nkij_r - 4'd1) begin           // next kij
             kij   <= kij + 4'd1;
-            // state <= S_RST;                      // C7: replaced by the next line
             state <= C7 ? S_STREAM : S_RST;         // C7: weights already loaded during this pass
           end else if (it != n_it_r - 4'd1) begin   // next input tile
             kij   <= '0;
             it    <= it + 4'd1;
             xptr  <= xptr + 11'(npix_r);
-            // state <= S_RST;                      // C7: replaced by the next line
             state <= C7 ? S_STREAM : S_RST;
           end else begin                            // output tile complete -> SFU
             o_idx <= '0; ox <= '0; rowb <= '0;
@@ -361,7 +384,7 @@ module ctrl #(
 
   assign busy = (state != S_IDLE);
 
-  // ---------------- registered inst (the testbench's _q stage) ----------------
+  // ---------------- registered inst, testbench's _q stage ----------------
   always_ff @(posedge clk) begin
     if (reset) begin
       inst       <= {1'b0, 2'b11, 11'd0, 2'b11, 11'd0, 7'd0};  // SRAMs deselected

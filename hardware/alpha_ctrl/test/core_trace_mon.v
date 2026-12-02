@@ -9,9 +9,6 @@
 // Select the core instance with +define+TRACE_CORE=<hier path> (default: core_tb.core_instance)
 // and enable logging at run time with +trace=<file>. Lines start with "c=<cycle>" so two
 // traces can be compared after stripping the cycle number (see trace_tools.py).
-//
-//   iverilog -g2012 -DTRACE_CORE=core_tb.core_instance -o sim -c filelist test/core_trace_mon.v
-//   vvp sim +trace=trace.txt
 `timescale 1ns/1ps
 
 `ifndef TRACE_CORE
@@ -32,8 +29,10 @@ module core_trace_mon;
   end
 
   wire        clk   = `TRACE_CORE.clk;
-  wire        rst   = `TRACE_CORE.reset;
-  wire [33:0] inst  = `TRACE_CORE.inst;
+  // wire        rst   = `TRACE_CORE.reset;   // Task A: the mux is inside corelet now
+  // wire [33:0] inst  = `TRACE_CORE.inst;
+  wire        rst   = `TRACE_CORE.corelet_inst.rst_i;   // reset | controller reset
+  wire [33:0] inst  = `TRACE_CORE.corelet_inst.inst_m;  // manual or controller inst
 
   wire        x_cen = inst[19], x_wen = inst[18];
   wire [10:0] x_a   = inst[17:7];

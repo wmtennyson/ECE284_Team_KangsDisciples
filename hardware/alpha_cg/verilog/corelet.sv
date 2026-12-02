@@ -34,8 +34,7 @@ module corelet #(
   // Each gate is a latch to avoid glitching + AND: en is latched while clk is low and frozen while clk is
   // high, so gclk = clk & en_l can never glitch or make an extra edge. A plain
   // AND would glitch when en changes right after a posedge (e.g. array_valid).
-  // Every enable includes reset because all resets in the design are synchronous.
-  // Everything in this section runs on the free-running clk.
+
   localparam ARRAY_DRAIN = row + col + 2; // cycles for the last load/execute wavefront to leave the array
   localparam L0_DRAIN    = row;           // cycles for l0's internal rd_en shift register to empty
 

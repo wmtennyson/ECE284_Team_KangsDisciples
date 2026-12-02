@@ -4,16 +4,29 @@ module core #(
     parameter col     = 8,
     parameter row     = 8,
     parameter num     = 2048,
-    parameter SPARSE_NM = 0
+    parameter SPARSE_NM = 0,
+    parameter CTRL_OPT  = 0  
 ) (
     input  logic clk,
     input  logic reset,
-    input  logic arr_clr = 1'b0,   // alpha_ctrl C7, array-only clear from the controller (corelet.sv);
-                                   // defaults to 0
 
     // Inputs
-    input logic [33:0] inst,
+    input logic [33:0] inst,  
     input logic [bw*row-1:0] D_xmem,
+
+    // Controller, all default to 0 so old testbenches still work
+    input  logic        start         = 1'b0,
+    input  logic [1:0]  cfg_k         = '0,
+    input  logic [6:0]  cfg_h         = '0,
+    input  logic [6:0]  cfg_w         = '0,
+    input  logic [3:0]  cfg_n_it      = '0,
+    input  logic [3:0]  cfg_n_ot      = '0,
+    input  logic [10:0] cfg_x_base    = '0,
+    input  logic [10:0] cfg_w_base    = '0,
+    input  logic [10:0] cfg_psum_base = '0,
+    input  logic [10:0] cfg_out_base  = '0,
+    output logic        busy,
+    output logic        done,
 
     // Outputs
     output logic ofifo_valid,
@@ -25,7 +38,8 @@ module core #(
     logic execute;          // inst[1]
     logic l0_wr;            // inst[2]
     logic l0_rd;            // inst[3]
-    logic sfu_wb;           // inst[4] - Repurposed from unused ififo_rd bit
+    logic sfu_wb;           // inst[4] 
+    logic man_sfu_wb;       // manual inst[4]
     logic ofifo_rd;         // inst[6]
 
     logic [10:0] xmem_addr; // inst[17:7]
@@ -35,6 +49,10 @@ module core #(
     logic [10:0] pmem_addr; // inst[30:20]
     logic pmem_wen;         // inst[31]
     logic pmem_cen;         // inst[32]
+    // Task A: the xmem_* / pmem_* above now come from corelet (manual or controller, after the mux);
+    // the decoded manual bits go to corelet as man_*
+    logic [10:0] man_xmem_addr, man_pmem_addr;
+    logic man_xmem_wen, man_xmem_cen, man_pmem_wen, man_pmem_cen;
 
     logic acc;              // inst[33]
 
@@ -49,16 +67,16 @@ module core #(
     assign execute   = inst[1];
     assign l0_wr     = inst[2];
     assign l0_rd     = inst[3];
-    assign sfu_wb    = inst[4];
+    assign man_sfu_wb = inst[4];
     assign ofifo_rd  = inst[6];
 
-    assign xmem_addr = inst[17:7];
-    assign xmem_wen  = inst[18];
-    assign xmem_cen  = inst[19];
+    assign man_xmem_addr = inst[17:7];
+    assign man_xmem_wen  = inst[18];
+    assign man_xmem_cen  = inst[19];
 
-    assign pmem_addr = inst[30:20];
-    assign pmem_wen  = inst[31];
-    assign pmem_cen  = inst[32];
+    assign man_pmem_addr = inst[30:20];
+    assign man_pmem_wen  = inst[31];
+    assign man_pmem_cen  = inst[32];
 
     assign acc       = inst[33];
 
@@ -93,11 +111,11 @@ module core #(
         .psum_bw        (psum_bw),
         .col            (col),
         .row            (row),
-        .SPARSE_NM      (SPARSE_NM)
+        .SPARSE_NM      (SPARSE_NM),
+        .CTRL_OPT       (CTRL_OPT)   
     ) corelet_inst (
         .clk            (clk),
         .reset          (reset),
-        .arr_clr        (arr_clr), // alpha_ctrl C7
 
         .load           (load),
         .execute        (execute),
@@ -105,6 +123,36 @@ module core #(
         .l0_rd          (l0_rd),
         .ofifo_rd       (ofifo_rd),
         .acc            (acc),
+
+        // manual SRAM control in, muxed SRAM control out
+        .man_sfu_wb     (man_sfu_wb),
+        .man_xmem_a     (man_xmem_addr),
+        .man_xmem_wen   (man_xmem_wen),
+        .man_xmem_cen   (man_xmem_cen),
+        .man_pmem_a     (man_pmem_addr),
+        .man_pmem_wen   (man_pmem_wen),
+        .man_pmem_cen   (man_pmem_cen),
+        .sfu_wb         (sfu_wb),
+        .xmem_a         (xmem_addr),
+        .xmem_wen       (xmem_wen),
+        .xmem_cen       (xmem_cen),
+        .pmem_a         (pmem_addr),
+        .pmem_wen       (pmem_wen),
+        .pmem_cen       (pmem_cen),
+
+        // Task A: controller
+        .start          (start),
+        .cfg_k          (cfg_k),
+        .cfg_h          (cfg_h),
+        .cfg_w          (cfg_w),
+        .cfg_n_it       (cfg_n_it),
+        .cfg_n_ot       (cfg_n_ot),
+        .cfg_x_base     (cfg_x_base),
+        .cfg_w_base     (cfg_w_base),
+        .cfg_psum_base  (cfg_psum_base),
+        .cfg_out_base   (cfg_out_base),
+        .busy           (busy),
+        .done           (done),
 
         .l0_in          (xmem_q),
         .sfu_in         (pmem_q),
