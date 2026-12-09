@@ -17,8 +17,8 @@
 #   hardware/alpha_ctrl/regression_test.sh 10 nm16      # stage 3b: row=16 SPARSE_NM=1 (8x8 compressed array,
 #                                                       #   16 channels per input tile): N seeds x NM16_SHAPES,
 #                                                       #   testbench-driven and FSM, traces must be identical
-#   hardware/alpha_ctrl/regression_test.sh 10 opt       # FSM with cycle-saving options (ctrl.sv OPT bits C1-C7):
-#                                                       #   each alone (1 2 4 8 16 32 64), C1-C4 (15), C5+C6 (48), C1-C6 (63), all (127), on the
+#   hardware/alpha_ctrl/regression_test.sh 10 opt       # FSM with cycle-saving options (ctrl.sv OPT bits C1-C8):
+#                                                       #   each alone (1 .. 128), C1-C4 (15), C5+C6 (48), C1-C6 (63), C1-C7 (127), all (255), on the
 #                                                       #   real data + N seeds x (CTRL_SHAPES + TILED_SHAPES)
 #                                                       #   dense and NM16_SHAPES 2:4. Outputs must match;
 #                                                       #   traces differ on purpose. Override with CTRL_OPTS="15"
@@ -37,7 +37,7 @@ set -euo pipefail
 NSEEDS=${1:-10}
 MODE=${2:-dense}                    # dense | nm | all | tiled | ctrl | nm16 | opt | full
 RUN_DENSE=0; RUN_NM=0; RUN_TILED=0; RUN_CTRL=0; RUN_NM16=0; RUN_OPT=0
-CTRL_OPTS=${CTRL_OPTS:-"1 2 4 8 16 32 64 15 48 63 127"}
+CTRL_OPTS=${CTRL_OPTS:-"1 2 4 8 16 32 64 128 15 48 63 127 255"}
 case "$MODE" in
   dense) RUN_DENSE=1 ;;
   nm)    RUN_NM=1 ;;

@@ -55,6 +55,11 @@
 //     next weights -> L0: cnt W .. W+col   W = max(npix+1, E+row+10)
 //     arr_clr:            cnt A            A = E+npix+row+col+1  (array finished)
 //     load:               cnt A+1 .. A+col, then the usual gap after load (none with C2)
+//
+//   OPT[7] C8: output mapping: each pass executes only the H*W output pixels, reading input pixel
+//              (oy+ky)*WP + ox+kx, instead of all npix padded pixels. Psums are then
+//              psum_base + (it*K*K + kij)*H*W + o, so the SFU adds psums at the same index.
+//              No gain for K = 1 (npix = H*W).
 module ctrl #(
   parameter col = 8,
   parameter row = 8,
@@ -84,7 +89,7 @@ module ctrl #(
 
   // ---------------- phase lengths emulating core_tb.v ----------------
   localparam bit C1 = OPT[0], C2 = OPT[1], C3 = OPT[2], C4 = OPT[3], C5 = OPT[4], C6 = OPT[5],
-                 C7 = OPT[6];
+                 C7 = OPT[6], C8 = OPT[7];
   localparam int RST_HI   = C1 ? 1 : 11;   // reset high, then 2 idle cycles (C1: none)
   localparam int RST_LEN  = C1 ? 1 : RST_HI + 2;
   localparam int GAP_LOAD = 11;            // idle after load
@@ -110,6 +115,7 @@ module ctrl #(
   logic [1:0]  k_r;
   logic [6:0]  w_r, wp_r;        // output width, padded input width
   logic [6:0]  npix_r;           // padded pixels (<= 64)
+  logic [6:0]  npass_r;          // pixels per pass: npix (C8: H*W)
   logic [3:0]  nkij_r;           // K*K
   logic [7:0]  nacc_r;           // n_it*K*K psums per output pixel
   logic [3:0]  n_it_r, n_ot_r;
@@ -138,7 +144,7 @@ module ctrl #(
   // S_STREAM window offsets 
   logic [7:0] npix8, off_e, off_d, off_p;
   always_comb begin
-    npix8 = 8'(npix_r);
+    npix8 = 8'(npass_r);
     off_e = C6 ? 8'd3 : npix8 + 8'd2;
     if (C5)      off_d = 8'(row + col + 1);
     else if (C3) off_d = (npix8 > 8'(row + col)) ? npix8 + 8'd1 : 8'(row + col + 1);
@@ -198,6 +204,32 @@ module ctrl #(
   wire last = (state == S_STREAM) ? (cnt == ((more && c7_longer_r) ? c7_last_r : str_last_r))
                                   : (cnt == len - 8'd1);
 
+  // ---------------- C8: output-mapped pixel address ----------------
+  // pbase = xptr + ky*WP + kx (first pixel of the pass); pa_r steps +1 along an output row,
+  // +K at its end (skips the padding). Unused, and removed by synthesis, without C8.
+  logic [10:0] pbase, pbase_n, pa_r;
+  logic [6:0]  pox;              // output column
+  logic [1:0]  kxp;              // kernel column of the pass
+  always_comb
+    pbase_n = (kij != nkij_r - 4'd1)
+            ? pbase + ((kxp == k_r - 2'd1) ? 11'(wp_r) - 11'(k_r) + 11'd1 : 11'd1)  // next tap
+            : xptr + 11'(npix_r);                                                 // next input tile
+  always_ff @(posedge clk) begin
+    if (state == S_IDLE)       begin pbase <= cfg_x_base; kxp <= '0; end
+    else if (state == S_SCLR)  begin pbase <= xb_r;       kxp <= '0; end  // next output tile
+    else if (state == S_STREAM && last) begin
+      pbase <= pbase_n;
+      kxp   <= (kij == nkij_r - 4'd1 || kxp == k_r - 2'd1) ? 2'd0 : kxp + 2'd1;
+    end
+
+    if (state != S_STREAM)  begin pa_r <= pbase;   pox <= '0; end
+    else if (last)          begin pa_r <= pbase_n; pox <= '0; end  // C7: next pass follows directly
+    else if (cnt < npix_m1_r) begin                                // last address is held (clamp)
+      if (pox == w_r - 7'd1) begin pa_r <= pa_r + 11'(k_r); pox <= '0;         end
+      else                   begin pa_r <= pa_r + 11'd1;    pox <= pox + 7'd1; end
+    end
+  end
+
   // ---------------- Moore output decode ----------------
   always_comb begin
     s_l0_wr = 0; s_l0_rd = 0; s_load = 0; s_exec = 0; s_ofifo_rd = 0; s_acc = 0; s_sfu_wb = 0;
@@ -221,7 +253,7 @@ module ctrl #(
         // Fmax fix: same windows as before, read from the registered constants 
         if (cnt <= npix8_r) begin                     // L0 writes: prime + npix writes
           s_xcen = 0;
-          s_xa   = xptr + 11'((cnt < npix_m1_r) ? cnt : npix_m1_r);
+          s_xa   = C8 ? pa_r : xptr + 11'((cnt < npix_m1_r) ? cnt : npix_m1_r);
           s_l0_wr = (cnt != 0);
         end
         if (cnt >= off_e_r && cnt < off_e_end_r) begin  // execute
@@ -251,7 +283,8 @@ module ctrl #(
       S_SACC: begin
         if (cnt < nacc_r) begin
           s_pcen = 0;
-          s_pa   = pb_r + plane + rowb + 11'(ox) + tapr + 11'(kx);
+          s_pa   = C8 ? pb_r + plane + 11'(o_idx)
+                      : pb_r + plane + rowb + 11'(ox) + tapr + 11'(kx);
         end
         s_acc = (cnt != 0) && (cnt <= nacc_r);          // read data arrives one cycle later
       end
@@ -283,6 +316,8 @@ module ctrl #(
             w_r        <= cfg_w;
             wp_r       <= cfg_w + 7'(cfg_k) - 7'd1;
             npix_r     <= 7'((cfg_h + 7'(cfg_k) - 7'd1) * (cfg_w + 7'(cfg_k) - 7'd1));  // <= 64
+            npass_r    <= C8 ? 7'(cfg_h * cfg_w)
+                             : 7'((cfg_h + 7'(cfg_k) - 7'd1) * (cfg_w + 7'(cfg_k) - 7'd1));
             nkij_r     <= (cfg_k == 2'd3) ? 4'd9 : 4'd1;
             nacc_r     <= (cfg_k == 2'd3) ? 8'(cfg_n_it) * 8'd9 : 8'(cfg_n_it);
             n_it_r     <= cfg_n_it;
@@ -309,7 +344,7 @@ module ctrl #(
         S_STREAM: if (last) begin
           // weights and psum planes are laid out in pass order, so they always step
           wptr <= wptr + 11'(col);
-          pptr <= pptr + 11'(npix_r);
+          pptr <= pptr + 11'(npass_r);
           if (kij != nkij_r - 4'd1) begin           // next kij
             kij   <= kij + 4'd1;
             state <= C7 ? S_STREAM : S_RST;         // C7: weights already loaded during this pass
@@ -331,7 +366,7 @@ module ctrl #(
 
         S_SACC: begin
           if (cnt < nacc_r) begin                   // step to the next (it, ky, kx)
-            plane <= plane + 11'(npix_r);
+            plane <= plane + 11'(npass_r);
             if (kx != k_r - 2'd1)
               kx <= kx + 2'd1;
             else begin
