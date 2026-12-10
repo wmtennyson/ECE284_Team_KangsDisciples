@@ -79,5 +79,3 @@ cp "${reports[@]}" corelet.qsf corelet.sdc "$report_dir/"
 cd "$variant_dir"
 rm -rf -- "$build_dir"
 echo "Quartus reports: $report_dir"
-
-
