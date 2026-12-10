@@ -1,5 +1,3 @@
-fi
-
 if [[ ! $SPARSE_NM =~ ^[01]$ || ( -n $ROW && ! $ROW =~ ^[1-9][0-9]*$ ) ||
       ( -n $CTRL_OPT && ! $CTRL_OPT =~ ^(0|[1-9][0-9]{0,2})$ ) ]]; then
     echo "Expected SPARSE_NM=0 or 1, a positive ROW and CTRL_OPT between 0 and 511." >&2
@@ -81,4 +79,5 @@ cp "${reports[@]}" corelet.qsf corelet.sdc "$report_dir/"
 cd "$variant_dir"
 rm -rf -- "$build_dir"
 echo "Quartus reports: $report_dir"
+
 
