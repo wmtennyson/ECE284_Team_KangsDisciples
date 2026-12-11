@@ -11,7 +11,9 @@ CG_RTL=${CG_RTL:-$CG_DIR/../verilog}
 MON="$CG_DIR/test/cg_trace_mon.v"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 # Each copy keeps the verilog/ + sim/ layout so the ../verilog paths in filelist resolve.
-# The vanilla core_tb.v reads its data from sim/; alpha_cg's reads from sim/sys_data/.
+# The vanilla core_tb.v reads activation.txt and weight_kij0-8.txt from sim/; alpha_cg's
+# reads input.txt and a packed weight.txt from sim/sys_data/. Both generators make the
+# same data for the same seed, each in its own format.
 mkdir -p "$WORK/b/sim" "$WORK/g/sim/sys_data"
 cp -r "$BASE_DIR/../verilog" "$WORK/b/verilog"; cp "$BASE_DIR/filelist" "$WORK/b/sim/"
 cp -r "$CG_RTL" "$WORK/g/verilog"; cp "$CG_DIR/filelist" "$WORK/g/sim/"
@@ -27,11 +29,12 @@ run () {  # $1 = case name; sys_data already in place in both dirs
     FAILS=$((FAILS+1))
   fi
 }
-cp "$CG_DIR"/sys_data/*.txt "$WORK/b/sim/"; cp "$CG_DIR"/sys_data/*.txt "$WORK/g/sim/sys_data/"
+cp "$BASE_DIR"/activation.txt "$BASE_DIR"/weight_kij[0-8].txt "$BASE_DIR"/psum.txt "$WORK/b/sim/"
+cp "$CG_DIR"/sys_data/*.txt "$WORK/g/sim/sys_data/"
 run real
 for s in $(seq 1 "$NSEEDS"); do
-  python3 "$REPO/Part3_Alphas/alpha_cg/software/gen_random.py" "$WORK/b/sim" "$s" > /dev/null
-  cp "$WORK/b/sim"/{input,weight,psum}.txt "$WORK/g/sim/sys_data/"
+  python3 "$REPO/Part1_Vanilla/software/gen_random.py" "$WORK/b/sim" "$s" > /dev/null
+  python3 "$REPO/Part3_Alphas/alpha_cg/software/gen_random.py" "$WORK/g/sim/sys_data" "$s" > /dev/null
   run "seed$s"
 done
 [ "$FAILS" -eq 0 ] && echo "Cycle-equivalent to baseline on all $((NSEEDS+1)) cases." || { echo "$FAILS case(s) differ"; exit 1; }

@@ -5,8 +5,8 @@
 #   Part1_Vanilla/hardware/sim/regression_test.sh            # real data + 10 random seeds
 #   Part1_Vanilla/hardware/sim/regression_test.sh 25         # real data + 25 random seeds
 #
-# Everything runs in a temporary copy of the RTL, so hardware/sys_data/ and the
-# repo are never modified. A case passes only if core_tb.v prints
+# Everything runs in a temporary copy of the RTL and data, so the files in
+# hardware/sim/ and the rest of the repo are never modified. A case passes only if core_tb.v prints
 # "No error detected". On failure the temporary folder with all logs is kept
 # and its path printed.
 
@@ -23,9 +23,9 @@ FAILS=0
 
 # The script lives in hardware/sim/ and the RTL in hardware/verilog/. Rebuild that
 # layout in $WORK so the ../verilog paths in filelist still resolve.
-if [ -d "$HW_DIR/sys_data" ]; then DATA=sys_data; else DATA=.; fi   # where core_tb.v reads its data
+# core_tb.v reads activation.txt, weight_kij0.txt ... weight_kij8.txt and psum.txt from sim/.
 cp -r "$HW_DIR/../verilog" "$WORK/"
-mkdir -p "$WORK/sim/$DATA"
+mkdir -p "$WORK/sim"
 cp "$HW_DIR/filelist" "$WORK/sim/"
 cd "$WORK/sim"
 
@@ -43,12 +43,12 @@ run_case () {
 }
 
 # 1) Real layer data from the notebook
-cp "$HW_DIR/$DATA"/input.txt "$HW_DIR/$DATA"/weight.txt "$HW_DIR/$DATA"/psum.txt "$DATA"/
+cp "$HW_DIR"/activation.txt "$HW_DIR"/weight_kij[0-8].txt "$HW_DIR"/psum.txt .
 run_case real
 
 # 2) Random data, every activation non-zero
 for s in $(seq 1 "$NSEEDS"); do
-  python3 "$GEN" "$DATA" "$s" > /dev/null
+  python3 "$GEN" . "$s" > /dev/null
   run_case "seed$s"
 done
 

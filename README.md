@@ -17,7 +17,7 @@ ECE284_Team_KangsDisciples/
 │   ├── software/            VGG16 quantization-aware training
 │   ├── hardware/
 │   │   ├── verilog/         design files + core_tb.v
-│   │   ├── sim/             filelist, input.txt, weight.txt, psum.txt
+│   │   ├── sim/             filelist, activation.txt, weight_kij0-8.txt, psum.txt
 │   │   └── synth/           Quartus script and reports
 │   └── verification/        extra cocotb testbench
 ├── Part2_Diff_Processing/

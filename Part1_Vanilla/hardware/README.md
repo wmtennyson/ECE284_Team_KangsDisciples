@@ -5,7 +5,7 @@ Project Part 1, Steps 2 to 4.
 ## What is here
 
 - [verilog/](verilog/): every design file and our completed `core_tb.v`.
-- [sim/](sim/): `filelist`, the stimulus file and the expected-output file.
+- [sim/](sim/): `filelist`, the stimulus files (`activation.txt`, `weight_kij0.txt` to `weight_kij8.txt`) and the expected-output file (`psum.txt`).
 - [synth/](synth/): the Quartus script and reports for mapping `corelet` onto the FPGA (used for the FPGA report in `Part4_docs`).
 
 ## Hierarchy
@@ -37,7 +37,7 @@ iveri filelist
 irun
 ```
 
-It compiles with no errors and prints a "PMEM writeback matched" and an "output featuremap Data matched" line for each of the 16 output pixels, then "No error detected".
+It compiles with no errors and prints a "PMEM writeback Data matched" and an "output featuremap Data matched" line for each of the 16 output pixels, then "No error detected".
 
 ## Synthesis
 
