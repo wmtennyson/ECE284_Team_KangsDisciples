@@ -3,7 +3,7 @@
 SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
 
-VERILOG_SOURCES = $(wildcard ./verilog/*.sv) $(wildcard ./verilog/*.v)
+VERILOG_SOURCES = $(wildcard ../verilog/*.sv) $(wildcard ../verilog/*.v)
 
 COCOTB_TOPLEVEL = core
 

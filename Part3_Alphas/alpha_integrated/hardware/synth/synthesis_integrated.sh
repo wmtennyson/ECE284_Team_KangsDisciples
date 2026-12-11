@@ -1,3 +1,25 @@
+#!/usr/bin/env bash
+#
+# Quartus flow for the integrated build (UCSD LinuxCloud). Run from anywhere:
+#   Part3_Alphas/alpha_integrated/hardware/synth/synthesis_integrated.sh               # dense  -> dense_reports/
+#   SPARSE_NM=1 ROW=16 Part3_Alphas/alpha_integrated/hardware/synth/synthesis_integrated.sh  # 2:4 -> sparse_reports/
+# Optional: CTRL_OPT=<0..511> sets the controller option mask (reports used 511).
+# RTL is read from ../verilog relative to this script.
+
+set -euo pipefail
+
+variant_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export RTL_DIR="$(cd "$variant_dir/../verilog" && pwd)"
+variant="$(basename "$(cd "$variant_dir/../.." && pwd)")"
+export SPARSE_NM="${SPARSE_NM:-0}"
+export ROW="${ROW:-}"
+export CTRL_OPT="${CTRL_OPT:-}"
+if [[ $SPARSE_NM == 1 ]]; then
+    report_dir="$variant_dir/sparse_reports"
+else
+    report_dir="$variant_dir/dense_reports"
+fi
+
 if [[ ! $SPARSE_NM =~ ^[01]$ || ( -n $ROW && ! $ROW =~ ^[1-9][0-9]*$ ) ||
       ( -n $CTRL_OPT && ! $CTRL_OPT =~ ^(0|[1-9][0-9]{0,2})$ ) ]]; then
     echo "Expected SPARSE_NM=0 or 1, a positive ROW and CTRL_OPT between 0 and 511." >&2

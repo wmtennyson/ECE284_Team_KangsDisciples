@@ -120,7 +120,7 @@ initial begin
   $dumpfile("core_tb.vcd");
   $dumpvars(0,core_tb);
 
-  x_file = $fopen("sys_data/input.txt", "r");
+  x_file = $fopen("input.txt", "r");
   if (x_file == 0) $fatal(1, "CANT READ INPUT.TXT");
   // Following three lines are to remove the first three comment lines of the file
   x_scan_file = $fscanf(x_file,"%s", captured_data);
@@ -163,7 +163,7 @@ initial begin
   /////////////////////////////////////////////////
 
   // One file with all weights
-  w_file = $fopen("sys_data/weight.txt", "r");
+  w_file = $fopen("weight.txt", "r");
   if (w_file == 0) $fatal(1, "CANT READ WEIGHT.TXT");
   w_scan_file = $fscanf(w_file,"%s", captured_data);
   w_scan_file = $fscanf(w_file,"%s", captured_data);
@@ -360,7 +360,7 @@ initial begin
   $fclose(pmem_file);
 
   ////////// Accumulation /////////
-  out_file = $fopen("sys_data/psum.txt", "r");
+  out_file = $fopen("psum.txt", "r");
   if (out_file == 0) $fatal(1, "CANT READ PMEM.TXT");
   out_scan_file = $fscanf(out_file,"%s", captured_data);
   out_scan_file = $fscanf(out_file,"%s", captured_data);
@@ -434,7 +434,7 @@ initial begin
   // through the SRAM's read port and compare with psum.txt again, so the stored
   // values are checked too
   $fclose(out_file);
-  out_file = $fopen("sys_data/psum.txt", "r");
+  out_file = $fopen("psum.txt", "r");
   out_scan_file = $fscanf(out_file,"%s", captured_data);
   out_scan_file = $fscanf(out_file,"%s", captured_data);
   out_scan_file = $fscanf(out_file,"%s", captured_data);

@@ -1,5 +1,19 @@
-# Reconfigurable WS/OS dataflow hardware
+# alpha_output_stationary/hardware
 
-[verilog/](verilog/) holds the design and [sim/](sim/) holds the simulation files. [synth/](synth/) holds the FPGA mapping files.
+```
+hardware/
+├── verilog/      every design file
+├── sim/          cocotb testbench.py, helpers.py, instructions.py and makefile
+└── synth/        synthesis.sh and the Quartus reports
+```
 
-The cocotb testbench, helpers and makefile are in `hardware/sim/`.
+It works on its own, without files from other parts. The testbench reads its data from `../../software/*.npy`.
+
+```
+cd Part3_Alphas/alpha_output_stationary/hardware/sim
+make
+```
+
+This alpha uses cocotb (Python) for its testbench, so it has no `core_tb.v` or `filelist`.
+
+Synthesis, from anywhere on UCSD LinuxCloud: `Part3_Alphas/alpha_output_stationary/hardware/synth/synthesis.sh`. It writes the reports to `synth/quartus_reports/`.

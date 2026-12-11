@@ -2,11 +2,11 @@
 # Regression for core_tb.v: the real layer data plus N random seeds.
 #
 # Usage (from anywhere, with numpy available):
-#   hardware/alpha_nm/regression_test.sh              # dense: real data + 10 random seeds (as before)
-#   hardware/alpha_nm/regression_test.sh 25           # dense: real data + 25 random seeds
-#   hardware/alpha_nm/regression_test.sh 10 nm        # 2:4: 10 seeds --dense on the dense build
+#   Part3_Alphas/alpha_nm/hardware/sim/regression_test.sh              # dense: real data + 10 random seeds (as before)
+#   Part3_Alphas/alpha_nm/hardware/sim/regression_test.sh 25           # dense: real data + 25 random seeds
+#   Part3_Alphas/alpha_nm/hardware/sim/regression_test.sh 10 nm        # 2:4: 10 seeds --dense on the dense build
 #                                                     #      + 10 seeds compressed on the SPARSE_NM=1 build
-#   hardware/alpha_nm/regression_test.sh 10 all       # both of the above
+#   Part3_Alphas/alpha_nm/hardware/sim/regression_test.sh 10 all       # both of the above
 #
 # Everything runs in a temporary copy of the RTL, so hardware/sys_data/ and the
 # repo are never modified. A case passes only if core_tb.v prints
@@ -28,9 +28,13 @@ mkdir -p "$WORK"
 FAILS=0
 TOTAL=0
 
-cp -r "$HW_DIR/verilog" "$HW_DIR/filelist" "$WORK/"
-mkdir "$WORK/sys_data"
-cd "$WORK"
+# The script lives in hardware/sim/ and the RTL in hardware/verilog/. Rebuild that
+# layout in $WORK so the ../verilog paths in filelist still resolve.
+if [ -d "$HW_DIR/sys_data" ]; then DATA=sys_data; else DATA=.; fi   # where core_tb.v reads its data
+cp -r "$HW_DIR/../verilog" "$WORK/"
+mkdir -p "$WORK/sim/$DATA"
+cp "$HW_DIR/filelist" "$WORK/sim/"
+cd "$WORK/sim"
 
 echo "Compiling..."
 iverilog -Wall -g2012 -o compiled -c filelist                              # dense build
@@ -52,34 +56,34 @@ run_case () {
 
 if [ "$MODE" != nm ]; then
   # 1) Real layer data from the notebook
-  cp "$HW_DIR"/sys_data/input.txt "$HW_DIR"/sys_data/weight.txt "$HW_DIR"/sys_data/psum.txt sys_data/
+  cp "$HW_DIR/$DATA"/input.txt "$HW_DIR/$DATA"/weight.txt "$HW_DIR/$DATA"/psum.txt "$DATA"/
   run_case real compiled
 
   # 2) Random dense data, every activation non-zero
   for s in $(seq 1 "$NSEEDS"); do
-    python3 "$GEN" sys_data "$s" > /dev/null
+    python3 "$GEN" "$DATA" "$s" > /dev/null
     run_case "seed$s" compiled
   done
 fi
 
 if [ "$MODE" != dense ]; then
   # 3) Real 2:4 layer data from software/alpha_nm, dense weight format on the dense build
-  cp "$HW_DIR"/sys_data_nm/input.txt "$HW_DIR"/sys_data_nm/weight.txt "$HW_DIR"/sys_data_nm/psum.txt sys_data/
+  cp "$HW_DIR"/sys_data_nm/input.txt "$HW_DIR"/sys_data_nm/weight.txt "$HW_DIR"/sys_data_nm/psum.txt "$DATA"/
   run_case real_nm_dense compiled
 
   # 4) Same data, compressed weights, on the SPARSE_NM=1 build
-  cp "$HW_DIR"/sys_data_nm/weight_nm.txt sys_data/weight.txt
+  cp "$HW_DIR"/sys_data_nm/weight_nm.txt "$DATA"/weight.txt
   run_case real_nm compiled_nm
 
   # 5) Random 2:4 weights in dense format on the dense build (checks the generator)
   for s in $(seq 1 "$NSEEDS"); do
-    python3 "$GEN_NM" sys_data "$s" --dense > /dev/null
+    python3 "$GEN_NM" "$DATA" "$s" --dense > /dev/null
     run_case "nm_dense_seed$s" compiled
   done
 
   # 6) Same 2:4 weights, compressed, on the SPARSE_NM=1 build
   for s in $(seq 1 "$NSEEDS"); do
-    python3 "$GEN_NM" sys_data "$s" > /dev/null
+    python3 "$GEN_NM" "$DATA" "$s" > /dev/null
     run_case "nm_seed$s" compiled_nm
   done
 fi

@@ -1,3 +1,3 @@
-# Reconfigurable WS/OS dataflow software
+# alpha_output_stationary/software
 
-The saved weights, inputs and partial sums are the three NumPy arrays used by the cocotb testbench.
+`x_int.npy`, `w_int.npy` and `psum_int.npy`: the integer activations, weights and expected outputs of the squeezed VGG16 layer (the same layer as `Part1_Vanilla`). The cocotb testbench in `../hardware/sim/` loads them directly.

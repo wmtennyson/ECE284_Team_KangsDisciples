@@ -232,7 +232,7 @@ initial begin
     end
 
     // End kernel loading
-    #0.5 clk = 1'b0;`
+    #0.5 clk = 1'b0;
     CEN_xmem = 1;
     l0_wr = 0;
     l0_rd = 0;
