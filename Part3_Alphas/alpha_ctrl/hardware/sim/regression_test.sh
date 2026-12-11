@@ -2,27 +2,27 @@
 # Regression for alpha_ctrl: the real layer data plus N random seeds.
 #
 # Usage (from anywhere, with numpy available):
-#   hardware/alpha_ctrl/regression_test.sh              # dense: real data + 10 random seeds (as before)
-#   hardware/alpha_ctrl/regression_test.sh 25           # dense: real data + 25 random seeds
-#   hardware/alpha_ctrl/regression_test.sh 10 nm        # 2:4: 10 seeds --dense on the dense build
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh              # dense: real data + 10 random seeds (as before)
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 25           # dense: real data + 25 random seeds
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 10 nm        # 2:4: 10 seeds --dense on the dense build
 #                                                       #      + 10 seeds compressed on the SPARSE_NM=1 build
-#   hardware/alpha_ctrl/regression_test.sh 10 all       # dense + nm (core_tb.v, as before)
-#   hardware/alpha_ctrl/regression_test.sh 10 tiled     # core_tiled_tb.v, testbench-driven tile loops:
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 10 all       # dense + nm (core_tb.v, as before)
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 10 tiled     # core_tiled_tb.v, testbench-driven tile loops:
 #                                                       #   real data + N seeds x TILED_SHAPES, dense and 2:4
-#   hardware/alpha_ctrl/regression_test.sh 10 ctrl      # core_tiled_tb.v -DUSE_CTRL (FSM runs the tile loops):
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 10 ctrl      # core_tiled_tb.v -DUSE_CTRL (FSM runs the tile loops):
 #                                                       #   real data + N seeds x (CTRL_SHAPES + TILED_SHAPES),
 #                                                       #   dense and 2:4;
 #                                                       #   each case must also give a cycle trace identical
 #                                                       #   to the testbench-driven run
-#   hardware/alpha_ctrl/regression_test.sh 10 nm16      # stage 3b: row=16 SPARSE_NM=1 (8x8 compressed array,
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 10 nm16      # stage 3b: row=16 SPARSE_NM=1 (8x8 compressed array,
 #                                                       #   16 channels per input tile): N seeds x NM16_SHAPES,
 #                                                       #   testbench-driven and FSM, traces must be identical
-#   hardware/alpha_ctrl/regression_test.sh 10 opt       # FSM with cycle-saving options (ctrl.sv OPT bits C1-C8):
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 10 opt       # FSM with cycle-saving options (ctrl.sv OPT bits C1-C8):
 #                                                       #   each alone (1 .. 128), C1-C4 (15), C5+C6 (48), C1-C6 (63), C1-C7 (127), all (255), on the
 #                                                       #   real data + N seeds x (CTRL_SHAPES + TILED_SHAPES)
 #                                                       #   dense and NM16_SHAPES 2:4. Outputs must match;
 #                                                       #   traces differ on purpose. Override with CTRL_OPTS="15"
-#   hardware/alpha_ctrl/regression_test.sh 10 full      # everything above
+#   Part3_Alphas/alpha_ctrl/hardware/sim/regression_test.sh 10 full      # everything above
 #
 # FAST_MUX=1 (environment) simulates with test/sim_fast/fifo_mux_2_1.v, a behavioral stand-in for the
 # gate-level fifo_mux_2_1.v (~50x faster overall; the RTL files are unchanged). Default: gate level.
@@ -65,11 +65,14 @@ mkdir -p "$WORK"
 FAILS=0
 TOTAL=0
 
-cp -r "$HW_DIR/verilog" "$HW_DIR/test" "$HW_DIR/filelist" "$HW_DIR/filelist_tiled" "$WORK/"
-mkdir "$WORK/sys_data"
-cd "$WORK"
+# The script lives in hardware/sim/ and the RTL in hardware/verilog/. Rebuild that
+# layout in $WORK so the ../verilog paths in the filelists still resolve.
+cp -r "$HW_DIR/../verilog" "$WORK/"
+mkdir -p "$WORK/sim/sys_data"
+cp -r "$HW_DIR/test" "$HW_DIR/filelist" "$HW_DIR/filelist_tiled" "$WORK/sim/"
+cd "$WORK/sim"
 if [ "${FAST_MUX:-0}" = 1 ]; then                  # simulation-only behavioral mux (see test/sim_fast/)
-  cp test/sim_fast/fifo_mux_2_1.v verilog/fifo_mux_2_1.v
+  cp test/sim_fast/fifo_mux_2_1.v ../verilog/fifo_mux_2_1.v
   echo "FAST_MUX=1: simulating with the behavioral fifo_mux_2_1 stand-in"
 fi
 

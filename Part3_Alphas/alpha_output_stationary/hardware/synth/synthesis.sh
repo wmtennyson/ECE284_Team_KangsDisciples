@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 #
-# Usage (UCSD LinuxCloud):
-#   hardware/synthesis.sh                          # same as: hardware/synthesis.sh baseline
-#   hardware/synthesis.sh baseline                 # dense 8x8 design in hardware/baseline/
-#   hardware/synthesis.sh alpha_nm                 # alpha_nm RTL, dense build (SPARSE_NM=0)
-#   SPARSE_NM=1 hardware/synthesis.sh alpha_nm     # alpha_nm RTL, 2:4 build (4x8 array)
+# Usage (UCSD LinuxCloud), from anywhere:
+#   <this folder>/synthesis.sh                 # maps ../verilog/corelet onto the FPGA
+#   SPARSE_NM=1 <this folder>/synthesis.sh     # same, with the SPARSE_NM=1 parameter (2:4 build)
+# Reports are written to quartus_reports/ next to this script.
 
 set -euo pipefail
 
 # Load Quartus on UCSD LinuxCloud
 module load quartus-19.1
 
-# Select hardware implementation
-VARIANT="${1:-baseline}"
-HW_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VARIANT_DIR="$HW_DIR/$VARIANT"
+# This script lives in hardware/synth/; the RTL is in hardware/verilog/
+VARIANT="$(basename "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)")"
+VARIANT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Create synthesis directory
 mkdir -p "$VARIANT_DIR/quartus_reports"
@@ -37,7 +35,7 @@ set_global_assignment -name TOP_LEVEL_ENTITY corelet
 set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
 
 # Add synthesizable RTL files
-foreach f [glob -nocomplain ../verilog/*.v ../verilog/*.sv] {
+foreach f [glob ../../verilog/*.v ../../verilog/*.sv] {
 
     set name [file rootname [file tail $f]]
 
@@ -58,7 +56,7 @@ foreach f [glob -nocomplain ../verilog/*.v ../verilog/*.sv] {
 # Timing constraints
 set_global_assignment -name SDC_FILE corelet.sdc
 
-# 2:4 build when run as SPARSE_NM=1 hardware/synthesis.sh alpha_nm
+# 2:4 build when run as SPARSE_NM=1 synthesis.sh
 if {[info exists ::env(SPARSE_NM)] && $::env(SPARSE_NM) == 1} {
     set_parameter -name SPARSE_NM 1
 }
@@ -94,7 +92,5 @@ rm -rf db incremental_db output_files
 # Remove generated project configuration
 rm -f corelet.qpf corelet.qsf corelet.sdc setup.tcl
 rm -f corelet.asm.rpt
-
-echo "Quartus reports generated for $VARIANT"
 
 echo "Quartus reports generated for $VARIANT"

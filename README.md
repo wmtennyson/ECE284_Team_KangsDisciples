@@ -1,8 +1,49 @@
 # INT4 Systolic CNN Accelerator
 
+**ECE 284 · Kang's Disciples**
+
+| Submission folder | Contents |
+|---|---|
+| [Part1_Vanilla](Part1_Vanilla/) | Part 1, Steps 1 to 4: VGG16 quantization-aware training, RTL core, testbench and verification |
+| [Part2_Diff_Processing](Part2_Diff_Processing/) | Part 2: differential processing of four video frames |
+| [Part3_Alphas](Part3_Alphas/) | Part 1, Step 6: seven alphas and the integrated build |
+| [Part4_docs](Part4_docs/) | Part 1, Step 5 (FPGA report) and Part 3: report, poster and progress report |
+
+## Folder layout
+
+```
+ECE284_Team_KangsDisciples/
+├── Part1_Vanilla/
+│   ├── software/            VGG16 quantization-aware training
+│   ├── hardware/
+│   │   ├── verilog/         design files + core_tb.v
+│   │   ├── sim/             filelist, activation.txt, weight_kij0-8.txt, psum.txt
+│   │   └── synth/           Quartus script and reports
+│   └── verification/        extra cocotb testbench
+├── Part2_Diff_Processing/
+│   ├── verilog/             design files + core_tb.v
+│   └── sim/                 filelist, stimulus, expected outputs, gen_diff.py
+├── Part3_Alphas/            one folder per alpha, each with software/ and/or hardware/
+└── Part4_docs/              report, poster, progress report, FPGA report
+```
+
+Each folder has a README.md that says what is in it.
+
+## How to run the hardware
+
+Every hardware folder works on its own and runs from its `sim/` folder. `filelist` lists paths relative to `sim/` (`../verilog/...`), and the testbenches open their data files relative to `sim/`.
+
+```
+cd Part1_Vanilla/hardware/sim            # or Part2_Diff_Processing/sim, or Part3_Alphas/<alpha>/hardware/sim
+iveri filelist
+irun
+```
+
+`Part3_Alphas/alpha_output_stationary` uses a cocotb testbench instead: `cd hardware/sim` and run `make`.
+
 An FPGA inference accelerator built around an 8×8 two-dimensional systolic array for low-precision convolution. The project connects quantization-aware VGG16 training, integer reference modeling, RTL verification, and FPGA implementation targeting the Intel Cyclone IV GX.
 
-**Status:** In development. Performance and verification results will be added as implementation progresses.
+**Status:** Final submission. Every hardware folder compiles and matches its expected outputs when run from `sim/`.
 
 ## Overview
 
@@ -18,7 +59,7 @@ The project spans:
 
 ## Architecture
 
-The planned hardware architecture includes:
+The hardware architecture includes:
 
 | Component | Function |
 |-----------|----------|
@@ -63,7 +104,7 @@ The verification flow connects the trained model to the RTL simulation:
 The target is zero mismatches between RTL results and the exported expected outputs.
 
 ### Extra
-For extra verification the above flow was is also implemented with cocotb (see the verification subdir). Among other benefits, the use of cocotb allows for easier transfer of data between the software and hardware side, namely that the captured inputs can be directly saved as python (numpy) objects and then loaded in the testbench, as opposed to reading written files in verilog or systemverilog, which can be tedious.
+For extra verification the above flow was is also implemented with cocotb (see [Part1_Vanilla/verification](Part1_Vanilla/verification/)). Among other benefits, the use of cocotb allows for easier transfer of data between the software and hardware side, namely that the captured inputs can be directly saved as python (numpy) objects and then loaded in the testbench, as opposed to reading written files in verilog or systemverilog, which can be tedious.
 
 ## FPGA Implementation
 
@@ -78,22 +119,22 @@ For extra verification the above flow was is also implemented with cocotb (see t
 
 ## Results
 
-Measured results will be populated after training, verification, and FPGA implementation.
+Vanilla design (`Part1_Vanilla`):
 
 | Metric | Result |
 |--------|--------|
-| Model accuracy | Pending |
-| Maximum software reconstruction error | Pending |
-| RTL output mismatches | Pending |
-| Slow-corner maximum frequency | Pending |
-| Estimated power | Pending |
-| Logic utilization | Pending |
-| Register utilization | Pending |
-| DSP utilization | Pending |
+| Model accuracy | 92.36% on the CIFAR-10 test set (best during training 92.45%) |
+| Maximum software reconstruction error | 3.7e-8 |
+| RTL output mismatches | 0 (all 16 output pixels match) |
+| Slow-corner maximum frequency | 115.09 MHz (Slow 1200mV 100C model) |
+| Estimated power | 218.37 mW core dynamic, 508.65 mW total (20% input toggle rate) |
+| Logic utilization | 17,134 / 149,760 logic elements (11%) |
+| Register utilization | 12,098 registers |
+| DSP utilization | 0 of 720 embedded multipliers |
 
 ## Reproducibility
 
-Training instructions, model checkpoints, stimulus-generation commands, simulation steps, and FPGA build settings will be documented as each stage becomes available.
+Training, stimulus generation, simulation and FPGA build steps are in the README of each folder.
 
 ## Acknowledgments
 

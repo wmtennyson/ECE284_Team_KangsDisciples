@@ -120,8 +120,8 @@ initial begin
   $dumpfile("core_tb.vcd");
   $dumpvars(0,core_tb);
 
-  x_file = $fopen("sys_data/input.txt", "r");
-  if (x_file == 0) $fatal(1, "CANT READ INPUT.TXT");
+  x_file = $fopen("activation.txt", "r");
+  if (x_file == 0) $fatal(1, "CANT READ ACTIVATION.TXT");
   // Following three lines are to remove the first three comment lines of the file
   x_scan_file = $fscanf(x_file,"%s", captured_data);
   x_scan_file = $fscanf(x_file,"%s", captured_data);
@@ -162,15 +162,16 @@ initial begin
   $fclose(x_file);
   /////////////////////////////////////////////////
 
-  // One file with all weights
-  w_file = $fopen("sys_data/weight.txt", "r");
-  if (w_file == 0) $fatal(1, "CANT READ WEIGHT.TXT");
-  w_scan_file = $fscanf(w_file,"%s", captured_data);
-  w_scan_file = $fscanf(w_file,"%s", captured_data);
-  w_scan_file = $fscanf(w_file,"%s", captured_data);
-
-
   for (kij=0; kij<len_kij; kij=kij+1) begin  // kij loop
+
+    // One weight file per kernel position: weight_kij0.txt ... weight_kij8.txt
+    $sformat(w_file_name, "weight_kij%0d.txt", kij);
+    w_file = $fopen(w_file_name, "r");
+    if (w_file == 0) $fatal(1, "CANT READ %0s", w_file_name);
+    // Following three lines are to remove the first three comment lines of the file
+    w_scan_file = $fscanf(w_file,"%s", captured_data);
+    w_scan_file = $fscanf(w_file,"%s", captured_data);
+    w_scan_file = $fscanf(w_file,"%s", captured_data);
     
     // Get 2D location of current kij
     ky = kij / 3;
@@ -209,6 +210,8 @@ initial begin
 
     #0.5 clk = 1'b0;  WEN_xmem = 1;  CEN_xmem = 1; A_xmem = 0;
     #0.5 clk = 1'b1; 
+
+    $fclose(w_file);
     /////////////////////////////////////
 
 
@@ -348,9 +351,6 @@ initial begin
 	
   end  // end of kij loop
 
-  // Close weight file
-  $fclose(w_file);
-
 
   // ===== Dump PMEM contents to file for PMEM verification =====
 	pmem_file = $fopen("pmem_dump.txt", "w");
@@ -360,7 +360,7 @@ initial begin
   $fclose(pmem_file);
 
   ////////// Accumulation /////////
-  out_file = $fopen("sys_data/psum.txt", "r");
+  out_file = $fopen("psum.txt", "r");
   if (out_file == 0) $fatal(1, "CANT READ PMEM.TXT");
   out_scan_file = $fscanf(out_file,"%s", captured_data);
   out_scan_file = $fscanf(out_file,"%s", captured_data);
@@ -434,7 +434,7 @@ initial begin
   // through the SRAM's read port and compare with psum.txt again, so the stored
   // values are checked too
   $fclose(out_file);
-  out_file = $fopen("sys_data/psum.txt", "r");
+  out_file = $fopen("psum.txt", "r");
   out_scan_file = $fscanf(out_file,"%s", captured_data);
   out_scan_file = $fscanf(out_file,"%s", captured_data);
   out_scan_file = $fscanf(out_file,"%s", captured_data);
@@ -453,7 +453,7 @@ initial begin
     if (i > 0) begin
       out_scan_file = $fscanf(out_file,"%128b", answer);
       if (core_instance.pmem_q === answer)
-        $display("%2d-th PMEM writeback matched! :D", i-1);
+        $display("%2d-th PMEM writeback Data matched! :D", i-1);
       else begin
         $display("%2d-th PMEM writeback ERROR!!", i-1);
         $display("pmem_q: %h", core_instance.pmem_q);
