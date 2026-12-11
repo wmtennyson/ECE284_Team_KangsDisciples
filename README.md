@@ -1,5 +1,14 @@
 # INT4 Systolic CNN Accelerator
 
+**ECE 284 · Kang's Disciples**
+
+| Submission folder | Contents |
+|---|---|
+| [Part1_Vanilla](Part1_Vanilla/) | Baseline VGG16 training, RTL, FPGA mapping and verification |
+| [Part2_Diff_Processing](Part2_Diff_Processing/) | Differential convolution of four video frames |
+| [Part3_Alphas](Part3_Alphas/) | Seven project alphas and the integrated build |
+| [Part4_docs](Part4_docs/) | Poster and progress report |
+
 An FPGA inference accelerator built around an 8×8 two-dimensional systolic array for low-precision convolution. The project connects quantization-aware VGG16 training, integer reference modeling, RTL verification, and FPGA implementation targeting the Intel Cyclone IV GX.
 
 **Status:** In development. Performance and verification results will be added as implementation progresses.
@@ -63,7 +72,7 @@ The verification flow connects the trained model to the RTL simulation:
 The target is zero mismatches between RTL results and the exported expected outputs.
 
 ### Extra
-For extra verification the above flow was is also implemented with cocotb (see the verification subdir). Among other benefits, the use of cocotb allows for easier transfer of data between the software and hardware side, namely that the captured inputs can be directly saved as python (numpy) objects and then loaded in the testbench, as opposed to reading written files in verilog or systemverilog, which can be tedious.
+For extra verification the above flow was is also implemented with cocotb (see [Part1_Vanilla/verification](Part1_Vanilla/verification/)). Among other benefits, the use of cocotb allows for easier transfer of data between the software and hardware side, namely that the captured inputs can be directly saved as python (numpy) objects and then loaded in the testbench, as opposed to reading written files in verilog or systemverilog, which can be tedious.
 
 ## FPGA Implementation
 
