@@ -1,7 +1,7 @@
 """
 Run exported NLP sentences through the FSM-controlled core (alpha_ctrl) and collect results.
 
-For each variant folder written by NLP_Quant_Training.ipynb (software/nlp_hw/<variant>), this
+For each variant folder written by NLP_Quant_Training.ipynb (alpha_nlp/software/nlp_hw/<variant>), this
 compiles verilog/core_batch_tb.v for the right build (row / SPARSE_NM come from meta.npz), splits
 the sentences into shards, runs the shards in parallel, and then:
   * every sent_XXXX/hw_out.txt holds the hardware result (read by the notebook's feedback()),
@@ -31,15 +31,15 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 HW_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO = os.path.dirname(os.path.dirname(HW_DIR))
-DEFAULT_VARIANTS = [os.path.join(REPO, 'software', 'nlp_hw', v) for v in ('dense_row8', 'nm24_row16')]
+ALPHAS = os.path.dirname(os.path.dirname(os.path.dirname(HW_DIR)))      # Part3_Alphas
+DEFAULT_VARIANTS = [os.path.join(ALPHAS, 'alpha_nlp', 'software', 'nlp_hw', v) for v in ('dense_row8', 'nm24_row16')]
 
 
 def rtl_files(gate):
     """filelist_tiled without its testbench, plus the batch testbench; optionally the fast mux."""
     with open(os.path.join(HW_DIR, 'filelist_tiled')) as f:
         files = [os.path.join(HW_DIR, ln.strip()) for ln in f if ln.strip() and 'core_tiled_tb' not in ln]
-    files.append(os.path.join(HW_DIR, 'verilog', 'core_batch_tb.v'))
+    files.append(os.path.join(HW_DIR, '..', 'verilog', 'core_batch_tb.v'))
     if not gate:
         files = [os.path.join(HW_DIR, 'test', 'sim_fast', 'fifo_mux_2_1.v') if f.endswith('fifo_mux_2_1.v') else f
                  for f in files]

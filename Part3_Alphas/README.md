@@ -14,7 +14,7 @@ One folder per alpha. The alpha numbers follow our progress report. The integrat
 | 4 · Clock gating | [alpha_cg](alpha_cg/) | hardware |
 | 5 · 2:4 structured sparsity | [alpha_nm](alpha_nm/) | software and hardware |
 | 6 · On-chip controller | [alpha_ctrl](alpha_ctrl/) | hardware |
-| 7 · NLP mapping | [alpha_nlp](alpha_nlp/) | software (runs on the alpha 6 hardware) |
+| 7 · NLP mapping | [alpha_nlp](alpha_nlp/) | software and hardware |
 | Combined · Integrated build | [alpha_integrated](alpha_integrated/) | hardware |
 
 Each alpha folder has up to two subfolders:

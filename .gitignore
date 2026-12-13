@@ -16,7 +16,8 @@
 # Regression test temporary files
 regression_tmp/
 # NLP mapping: exported sentences + hardware results (regenerable, ~1.7k folders)
-software/nlp_hw/
+**/software/nlp_hw/
+**/sys_data_nlp/**/hw_out.txt
 
 # Quartus build output
 **/db/
