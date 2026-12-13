@@ -1,6 +1,6 @@
 """
 Export helpers for the NLP mapping (alpha_ctrl): write one sentence's ff2 layer in the file
-format of software/gen_random_tiled.py, which hardware/alpha_ctrl/verilog/core_tiled_tb.v reads.
+format of gen_random_tiled.py, which ../hardware/verilog/core_tiled_tb.v reads.
 
 The mapped layer is a 64 -> 64 linear layer over T tokens: IC = OC = 64, K = 1, H = 1, W = T.
   input.txt   n_it*T lines   channels of input tile `it` for token t     (row-1 .. 0, 4-bit unsigned)
@@ -12,6 +12,10 @@ or 16 (2:4 on the 8x8 compressed array, use nm=True). Header lines contain no sp
 
 Hardware results come back in the same format as psum.txt (read_psum_file), so the
 feed-back code works on psum.txt itself as a stand-in before the hardware runs.
+
+alpha_nlp (Q, K, V, O, ff1): signed=True allows x -8..7 (4-bit 2's complement in input.txt),
+relu=False writes the raw sums to psum.txt; both add their plusarg (+SIGNED=1 / +NORELU=1).
+Defaults give the ff2 files exactly as before.
 """
 import os
 import numpy as np
@@ -28,9 +32,10 @@ def _np(t):
     return t.detach().cpu().numpy() if hasattr(t, 'detach') else np.asarray(t)
 
 
-def check_layer(x_int, w_int, psum_int):
-    """Range checks for the hardware: x 0..15, w -8..7, |psum| < 2^15."""
-    assert x_int.min() >= 0 and x_int.max() <= 15, f'activations out of 4-bit unsigned range: {x_int.min()}..{x_int.max()}'
+def check_layer(x_int, w_int, psum_int, signed=False):
+    """Range checks for the hardware: x 0..15 (signed: -8..7), w -8..7, |psum| < 2^15."""
+    lo, hi = (-8, 7) if signed else (0, 15)
+    assert x_int.min() >= lo and x_int.max() <= hi, f'activations out of 4-bit range: {x_int.min()}..{x_int.max()}'
     assert w_int.min() >= -8 and w_int.max() <= 7, f'weights out of 4-bit signed range: {w_int.min()}..{w_int.max()}'
     assert np.abs(psum_int).max() < 2**15, 'psum overflows 16-bit signed'
 
@@ -53,13 +58,13 @@ def compress(w, row):
     return entries
 
 
-def write_weight(path, w_int, row=8, nm=False):
+def write_weight(path, w_int, row=8, nm=False, name='ff2'):
     """w_int [OC, IC] integer weights."""
     w_int = np.rint(_np(w_int)).astype(np.int64)
     oc, ic = w_int.shape
     n_it, n_ot = ic // row, oc // COL
     with open(path, 'w') as f:
-        f.write(f'#nlp_ff2_IC{ic}_OC{oc}_K1:line=w_base+((ot*n_it+it)*1+0)*8+c#\n')
+        f.write(f'#nlp_{name}_IC{ic}_OC{oc}_K1:line=w_base+((ot*n_it+it)*1+0)*8+c#\n')
         f.write(f'#2:4_compressed:arrayrow{row//2-1}..arrayrow0,byte={{00,idx,w}}#\n' if nm
                 else f'#dense:row{row-1}[msb-lsb],...,row0[msb-lsb]#\n')
         f.write('#................#\n')
@@ -73,8 +78,8 @@ def write_weight(path, w_int, row=8, nm=False):
                         f.write(''.join(b4(w[r]) for r in reversed(range(row))) + '\n')
 
 
-def write_sentence(out_dir, x_int, psum_int, row=8):
-    """x_int [IC, T] (0..15), psum_int [OC, T] (pre-ReLU integer sums) for one sentence."""
+def write_sentence(out_dir, x_int, psum_int, row=8, signed=False, relu=True, name='ff2'):
+    """x_int [IC, T] (0..15, or -8..7 if signed), psum_int [OC, T] (pre-ReLU integer sums) for one sentence."""
     os.makedirs(out_dir, exist_ok=True)
     x_int = np.rint(_np(x_int)).astype(np.int64)
     psum_int = np.rint(_np(psum_int)).astype(np.int64)
@@ -82,9 +87,9 @@ def write_sentence(out_dir, x_int, psum_int, row=8):
     oc = psum_int.shape[0]
     assert T <= 64, f'{T} tokens > 64 (L0 / OFIFO depth)'
     n_it, n_ot = ic // row, oc // COL
-    relu = np.maximum(psum_int, 0)
+    out = np.maximum(psum_int, 0) if relu else psum_int
     with open(f'{out_dir}/input.txt', 'w') as f:
-        f.write(f'#nlp_ff2_in_T{T}:line=x_base+it*T+t#\n')
+        f.write(f'#nlp_{name}_in_T{T}:line=x_base+it*T+t#\n')
         f.write(f'#row{row-1}[msb-lsb],...,row0[msb-lsb]_of_input_tile_it#\n')
         f.write('#................#\n')
         for it in range(n_it):
@@ -92,13 +97,14 @@ def write_sentence(out_dir, x_int, psum_int, row=8):
                 f.write(''.join(b4(x_int[it * row + r, t]) for r in reversed(range(row))) + '\n')
     with open(f'{out_dir}/psum.txt', 'w') as f:
         f.write('#line=out_base+ot*T+t#\n')
-        f.write('#col7[msb-lsb],...,col0[msb-lsb]_of_output_tile_ot,after_ReLU#\n')
+        f.write('#col7[msb-lsb],...,col0[msb-lsb]_of_output_tile_ot,' + ('after_ReLU#\n' if relu else 'raw#\n'))
         f.write('#................#\n')
         for ot in range(n_ot):
             for t in range(T):
-                f.write(''.join(b16(relu[ot * COL + c, t]) for c in reversed(range(COL))) + '\n')
+                f.write(''.join(b16(out[ot * COL + c, t]) for c in reversed(range(COL))) + '\n')
     with open(f'{out_dir}/plusargs.txt', 'w') as f:
-        f.write(f'+IC={ic} +OC={oc} +K=1 +H=1 +W={T}\n')
+        f.write(f'+IC={ic} +OC={oc} +K=1 +H=1 +W={T}' + (' +SIGNED=1' if signed else '')
+                + ('' if relu else ' +NORELU=1') + '\n')
 
 
 def read_psum_file(path, T, oc=64):
