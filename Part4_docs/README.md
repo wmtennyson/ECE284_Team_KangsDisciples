@@ -1,5 +1,5 @@
 # Part4_docs: Reports and poster
-
+<!-- 
 ## What goes here
 
 The template asks for these four PDFs in this folder:
@@ -9,12 +9,12 @@ The template asks for these four PDFs in this folder:
 | Final report | `ECE284_Team_KangsDisciples_Report.pdf` | Not in the repository yet |
 | Poster | [ECE284_Team_KangsDisciples_Poster.pdf](ECE284_Team_KangsDisciples_Poster.pdf) | Done |
 | Progress report | [ECE284_Team_KangsDisciples_Progress_Report.pdf](ECE284_Team_KangsDisciples_Progress_Report.pdf) | Done |
-| FPGA report | `ECE284_Team_KangsDisciples_FPGA_Report.pdf` | Not in the repository yet |
+| FPGA report | `ECE284_Team_KangsDisciples_FPGA_Report.pdf` | Not in the repository yet | -->
 
-## FPGA report
-
-Project Part 1, Step 5.
-
+<!-- ## FPGA report -->
+Results for FPGA report were obtained from the Quartus synthesis reports located in
+`Part1_Vanilla/hardware/synth/quartus_reports/`.
+<!-- 
 ### Flow
 
 1. Map `corelet.sv` (not `core.sv`) onto the Cyclone IV GX **EP4CGX150DF31I7AD** with **Quartus Prime 19.1**.
@@ -37,4 +37,4 @@ The script is [Part1_Vanilla/hardware/synth/synthesis.sh](../Part1_Vanilla/hardw
 | Registers | 12,098 | `corelet.fit.rpt` |
 | Total operations | 128 per cycle (8 × 8 MACs, 2 operations each) | |
 | GOPs/s | 128 × 115.09 MHz = 14.73 | |
-| TOPs/W | 14.73 ÷ 218.37 mW = 0.067 | |
+| TOPs/W | 14.73 ÷ 218.37 mW = 0.067 | | -->
